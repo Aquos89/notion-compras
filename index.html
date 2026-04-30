@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compras – Notion Widget</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+–bg: #f7f6f3;
+–surface: #ffffff;
+–border: #e3e2de;
+–text: #1a1a1a;
+–muted: #9b9a97;
+–accent: #2f6feb;
+–accent-soft: #eef2fd;
+–green: #0f9060;
+–green-soft: #e8f5ee;
+–red: #d44c47;
+–red-soft: #fdecea;
+–yellow: #cb912f;
+–yellow-soft: #fef3e2;
+–purple: #7c52c8;
+–purple-soft: #f0ebfb;
+–shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+}
+
+body {
+font-family: ‘Sora’, sans-serif;
+background: var(–bg);
+min-height: 100vh;
+display: flex;
+align-items: flex-start;
+justify-content: center;
+padding: 40px 20px;
+}
+
+.widget {
+background: var(–surface);
+border: 1px solid var(–border);
+border-radius: 14px;
+box-shadow: var(–shadow);
+width: 100%;
+max-width: 620px;
+overflow: hidden;
+animation: fadeUp .4s ease both;
+}
+
+@keyframes fadeUp {
+from { opacity: 0; transform: translateY(14px); }
+to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Header ── */
+.header {
+display: flex; align-items: center; gap: 10px;
+padding: 20px 22px 16px;
+border-bottom: 1px solid var(–border);
+}
+.header-icon  { font-size: 22px; line-height: 1; }
+.header-title { font-size: 17px; font-weight: 600; color: var(–text); flex: 1; }
+.header-count {
+font-size: 12px; color: var(–muted);
+background: var(–bg); border: 1px solid var(–border);
+padding: 2px 8px; border-radius: 20px; font-weight: 500;
+}
+
+/* ── Summary ── */
+.summary { display: flex; border-bottom: 1px solid var(–border); }
+.summary-item {
+flex: 1; padding: 11px 8px; text-align: center;
+border-right: 1px solid var(–border);
+}
+.summary-item:last-child { border-right: none; }
+.summary-label {
+font-size: 9.5px; font-weight: 500; text-transform: uppercase;
+letter-spacing: .06em; color: var(–muted); margin-bottom: 3px;
+}
+.summary-value { font-size: 15px; font-weight: 600; color: var(–text); }
+.summary-value.green { color: var(–green); }
+.summary-value.red   { color: var(–red); }
+
+/* ── Filter rows ── */
+.filter-row {
+display: flex; gap: 6px; padding: 9px 16px;
+border-bottom: 1px solid var(–border);
+overflow-x: auto; scrollbar-width: none; align-items: center;
+}
+.filter-row::-webkit-scrollbar { display: none; }
+.filter-row-label {
+font-size: 10px; font-weight: 600; text-transform: uppercase;
+letter-spacing: .06em; color: var(–muted);
+white-space: nowrap; margin-right: 2px; flex-shrink: 0;
+}
+.filter-btn {
+font-family: ‘Sora’, sans-serif;
+font-size: 11.5px; font-weight: 500;
+padding: 4px 11px; border-radius: 20px;
+border: 1px solid var(–border);
+background: var(–surface); color: var(–muted);
+cursor: pointer; white-space: nowrap;
+transition: all .18s; flex-shrink: 0;
+}
+.filter-btn:hover { border-color: var(–accent); color: var(–accent); }
+.filter-btn.active { background: var(–accent); border-color: var(–accent); color: #fff; }
+.filter-btn.active.urgente { background: var(–red);    border-color: var(–red); }
+.filter-btn.active.esperar { background: var(–yellow); border-color: var(–yellow); }
+.filter-btn.active.largo   { background: var(–purple); border-color: var(–purple); }
+
+/* ══════════════════════════════════════════
+CANASTA FAMILIAR PANEL
+══════════════════════════════════════════ */
+.canasta-panel {
+border-bottom: 1px solid var(–border);
+background: #fafdf8;
+display: none; /* shown only when cat = super */
+animation: slideDown .25s ease both;
+}
+.canasta-panel.visible { display: block; }
+
+@keyframes slideDown {
+from { opacity: 0; transform: translateY(-6px); }
+to   { opacity: 1; transform: translateY(0); }
+}
+
+.canasta-header {
+display: flex; align-items: center; gap: 8px;
+padding: 11px 16px 8px;
+cursor: pointer; user-select: none;
+}
+.canasta-header-icon { font-size: 14px; }
+.canasta-header-title {
+font-size: 11px; font-weight: 600;
+text-transform: uppercase; letter-spacing: .07em;
+color: var(–green); flex: 1;
+}
+.canasta-header-hint {
+font-size: 10.5px; color: var(–muted);
+}
+.canasta-toggle {
+font-size: 11px; color: var(–muted);
+transition: transform .2s;
+}
+.canasta-toggle.open { transform: rotate(180deg); }
+
+.canasta-body {
+padding: 0 14px 12px;
+display: flex; flex-wrap: wrap; gap: 6px;
+}
+.canasta-body.collapsed { display: none; }
+
+/* Each product chip */
+.canasta-chip {
+display: flex; align-items: center; gap: 0;
+border: 1px solid var(–border);
+border-radius: 8px; overflow: hidden;
+background: var(–surface);
+transition: border-color .15s, box-shadow .15s;
+font-size: 12px;
+}
+.canasta-chip:hover { border-color: var(–green); box-shadow: 0 0 0 2px var(–green-soft); }
+
+/* Already-in-list state */
+.canasta-chip.in-list {
+opacity: .45;
+pointer-events: none;
+}
+
+.chip-name {
+padding: 5px 9px;
+color: var(–text); font-weight: 500;
+white-space: nowrap;
+}
+.chip-price {
+padding: 5px 0 5px 0;
+color: var(–muted); font-size: 11px;
+}
+/* editable price field */
+.chip-price-input {
+font-family: ‘Sora’, sans-serif;
+font-size: 11px; font-weight: 500;
+color: var(–green);
+border: none; outline: none;
+background: transparent;
+width: 46px;
+text-align: right;
+padding: 5px 4px 5px 2px;
+}
+.chip-add {
+background: var(–green-soft);
+border: none; border-left: 1px solid var(–border);
+cursor: pointer; padding: 5px 8px;
+color: var(–green); font-size: 14px; font-weight: 700;
+transition: background .15s;
+display: flex; align-items: center;
+}
+.chip-add:hover { background: var(–green); color: #fff; }
+
+/* Add to canasta mini-form */
+.canasta-add-row {
+display: flex; gap: 6px; padding: 0 14px 12px; align-items: center;
+}
+.canasta-add-input {
+font-family: ‘Sora’, sans-serif; font-size: 12px;
+flex: 1; border: 1px dashed var(–border); border-radius: 7px;
+padding: 5px 10px; background: transparent; color: var(–text);
+outline: none; transition: border-color .2s;
+}
+.canasta-add-input:focus { border-color: var(–green); border-style: solid; }
+.canasta-add-input::placeholder { color: var(–muted); }
+.canasta-add-price {
+font-family: ‘Sora’, sans-serif; font-size: 12px;
+width: 64px; border: 1px dashed var(–border); border-radius: 7px;
+padding: 5px 8px; background: transparent; color: var(–text);
+outline: none; transition: border-color .2s;
+}
+.canasta-add-price:focus { border-color: var(–green); border-style: solid; }
+.canasta-add-price::placeholder { color: var(–muted); }
+.canasta-add-btn {
+font-family: ‘Sora’, sans-serif; font-size: 11px; font-weight: 600;
+padding: 5px 10px; border-radius: 7px;
+border: 1px solid var(–green); color: var(–green);
+background: transparent; cursor: pointer;
+transition: background .15s, color .15s;
+white-space: nowrap;
+}
+.canasta-add-btn:hover { background: var(–green); color: #fff; }
+
+/* ── Add bar ── */
+.add-bar {
+display: flex; flex-wrap: wrap; gap: 7px;
+padding: 11px 16px;
+border-bottom: 1px solid var(–border);
+background: var(–bg);
+}
+.add-input {
+font-family: ‘Sora’, sans-serif; font-size: 13px;
+flex: 1; min-width: 110px;
+border: 1px solid var(–border); border-radius: 8px;
+padding: 7px 11px; background: var(–surface); color: var(–text);
+outline: none; transition: border-color .2s;
+}
+.add-input:focus { border-color: var(–accent); }
+.add-input::placeholder { color: var(–muted); }
+.add-select {
+font-family: ‘Sora’, sans-serif; font-size: 12px;
+border: 1px solid var(–border); border-radius: 8px;
+padding: 7px 8px; background: var(–surface); color: var(–text);
+outline: none; cursor: pointer; transition: border-color .2s;
+}
+.add-select:focus { border-color: var(–accent); }
+.add-btn {
+font-size: 18px; width: 34px; height: 34px;
+border: none; border-radius: 8px;
+background: var(–accent); color: #fff; cursor: pointer;
+display: flex; align-items: center; justify-content: center;
+flex-shrink: 0; transition: background .18s, transform .12s;
+}
+.add-btn:hover  { background: #1a56d6; }
+.add-btn:active { transform: scale(.93); }
+
+/* ── List ── */
+.list {
+padding: 4px 0; max-height: 340px;
+overflow-y: auto; scrollbar-width: thin;
+scrollbar-color: var(–border) transparent;
+}
+.group-header {
+display: flex; align-items: center; gap: 8px;
+padding: 10px 18px 3px;
+font-size: 10.5px; font-weight: 600;
+text-transform: uppercase; letter-spacing: .07em;
+}
+.group-line { flex: 1; height: 1px; background: var(–border); }
+.gh-urgente { color: var(–red); }
+.gh-esperar { color: var(–yellow); }
+.gh-largo   { color: var(–purple); }
+
+.item {
+display: flex; align-items: center; gap: 9px;
+padding: 8px 18px;
+transition: background .15s;
+animation: fadeIn .22s ease both;
+}
+.item:hover { background: var(–bg); }
+
+@keyframes fadeIn {
+from { opacity: 0; transform: translateX(-5px); }
+to   { opacity: 1; transform: translateX(0); }
+}
+
+.item-check {
+width: 17px; height: 17px;
+border: 1.5px solid var(–border); border-radius: 5px;
+cursor: pointer; flex-shrink: 0;
+display: flex; align-items: center; justify-content: center;
+transition: all .18s;
+}
+.item-check:hover { border-color: var(–accent); }
+.item-check.checked { background: var(–green); border-color: var(–green); }
+.item-check.checked::after { content: ‘✓’; font-size: 10px; color: #fff; font-weight: 700; }
+
+.item-name { flex: 1; font-size: 13.5px; color: var(–text); font-weight: 400; }
+.item-name.done { text-decoration: line-through; color: var(–muted); }
+
+.item-tag {
+font-size: 10px; font-weight: 500;
+padding: 2px 7px; border-radius: 5px; flex-shrink: 0;
+}
+.tag-super { background: var(–green-soft);  color: var(–green); }
+.tag-hogar { background: var(–yellow-soft); color: var(–yellow); }
+.tag-ropa  { background: var(–accent-soft); color: var(–accent); }
+.tag-otros { background: #f1f0ef; color: #6b6b6b; }
+
+.item-priority {
+font-size: 10px; font-weight: 600;
+padding: 2px 8px; border-radius: 5px;
+white-space: nowrap; flex-shrink: 0;
+}
+.prio-urgente { background: var(–red-soft);    color: var(–red); }
+.prio-esperar { background: var(–yellow-soft); color: var(–yellow); }
+.prio-largo   { background: var(–purple-soft); color: var(–purple); }
+
+.item-price {
+font-size: 12.5px; font-weight: 600; color: var(–text);
+min-width: 50px; text-align: right;
+}
+.item-del {
+width: 22px; height: 22px; border: none; background: none;
+cursor: pointer; color: var(–muted); border-radius: 5px;
+display: flex; align-items: center; justify-content: center;
+font-size: 13px; transition: background .15s, color .15s; opacity: 0;
+}
+.item:hover .item-del { opacity: 1; }
+.item-del:hover { background: var(–red-soft); color: var(–red); }
+
+/* ── Empty ── */
+.empty {
+text-align: center; padding: 36px 20px;
+color: var(–muted); font-size: 13px; display: none;
+}
+.empty-icon { font-size: 30px; margin-bottom: 8px; }
+
+/* ── Footer ── */
+.footer {
+display: flex; justify-content: space-between; align-items: center;
+padding: 11px 18px;
+border-top: 1px solid var(–border); background: var(–bg);
+}
+.footer-text { font-size: 12px; color: var(–muted); }
+.clear-btn {
+font-family: ‘Sora’, sans-serif; font-size: 12px;
+color: var(–muted); background: none; border: none;
+cursor: pointer; padding: 4px 8px; border-radius: 6px;
+transition: background .15s, color .15s;
+}
+.clear-btn:hover { background: var(–red-soft); color: var(–red); }
+</style>
+
+</head>
+<body>
+
+<div class="widget">
+
+  <!-- Header -->
+
+  <div class="header">
+    <span class="header-icon">🛒</span>
+    <span class="header-title">Compras</span>
+    <span class="header-count" id="countBadge">0 pendientes</span>
+  </div>
+
+  <!-- Summary -->
+
+  <div class="summary">
+    <div class="summary-item">
+      <div class="summary-label">Total</div>
+      <div class="summary-value" id="sumTotal">0</div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">Completados</div>
+      <div class="summary-value green" id="sumDone">0</div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">Urgentes</div>
+      <div class="summary-value red" id="sumUrgent">0</div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">Presupuesto</div>
+      <div class="summary-value" id="sumBudget">$0</div>
+    </div>
+  </div>
+
+  <!-- Category filters -->
+
+  <div class="filter-row" id="catFilterRow">
+    <span class="filter-row-label">Categoría</span>
+    <button class="filter-btn active" onclick="setCat('todos',this)">Todos</button>
+    <button class="filter-btn" onclick="setCat('super',this)">🛒 Súper</button>
+    <button class="filter-btn" onclick="setCat('hogar',this)">🏠 Hogar</button>
+    <button class="filter-btn" onclick="setCat('ropa',this)">👕 Ropa</button>
+    <button class="filter-btn" onclick="setCat('otros',this)">📦 Otros</button>
+  </div>
+
+  <!-- Priority filters -->
+
+  <div class="filter-row" id="prioFilterRow">
+    <span class="filter-row-label">Prioridad</span>
+    <button class="filter-btn active"   onclick="setPrio('todos',this)">Todos</button>
+    <button class="filter-btn urgente"  onclick="setPrio('urgente',this)">🔴 Urgente</button>
+    <button class="filter-btn esperar"  onclick="setPrio('esperar',this)">🟡 Puede esperar</button>
+    <button class="filter-btn largo"    onclick="setPrio('largo',this)">🟣 A largo plazo</button>
+    <button class="filter-btn"          onclick="setPrio('pendientes',this)">⏳ Pendientes</button>
+  </div>
+
+  <!-- ══ CANASTA FAMILIAR (visible only when Súper is selected) ══ -->
+
+  <div class="canasta-panel" id="canastaPanel">
+    <div class="canasta-header" onclick="toggleCanasta()">
+      <span class="canasta-header-icon">🥬</span>
+      <span class="canasta-header-title">Canasta familiar</span>
+      <span class="canasta-header-hint">Toca + para agregar a tu lista</span>
+      <span class="canasta-toggle open" id="canastaToggleIcon">▲</span>
+    </div>
+    <div class="canasta-body" id="canastaBody">
+      <!-- chips rendered by JS -->
+    </div>
+    <div class="canasta-add-row">
+      <input class="canasta-add-input" id="canastaNewName" type="text" placeholder="Nuevo producto fijo..." maxlength="40">
+      <input class="canasta-add-price" id="canastaNewPrice" type="number" placeholder="€" min="0">
+      <button class="canasta-add-btn" onclick="addToCanasta()">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Add bar -->
+
+  <div class="add-bar">
+    <input  class="add-input"  id="newItem"  type="text"   placeholder="Agregar producto..." maxlength="60">
+    <select class="add-select" id="newCat">
+      <option value="super">🛒 Súper</option>
+      <option value="hogar">🏠 Hogar</option>
+      <option value="ropa">👕 Ropa</option>
+      <option value="otros">📦 Otros</option>
+    </select>
+    <select class="add-select" id="newPrio">
+      <option value="urgente">🔴 Urgente</option>
+      <option value="esperar">🟡 Puede esperar</option>
+      <option value="largo">🟣 A largo plazo</option>
+    </select>
+    <input  class="add-input"  id="newPrice" type="number" placeholder="€" style="max-width:62px" min="0">
+    <button class="add-btn" onclick="addItem()">+</button>
+  </div>
+
+  <!-- List -->
+
+  <div class="list" id="list"></div>
+  <div class="empty" id="empty">
+    <div class="empty-icon">🎉</div>
+    No hay items aquí.
+  </div>
+
+  <!-- Footer -->
+
+  <div class="footer">
+    <span class="footer-text" id="footerText">Sin items</span>
+    <button class="clear-btn" onclick="clearDone()">Limpiar completados</button>
+  </div>
+
+</div>
+
+<script>
+  /* ─── Shopping list ─── */
+  let items = [
+    { id:1, name:'Leche entera x2',   cat:'super', prio:'urgente', price:2.4,  done:false },
+    { id:2, name:'Detergente ropa',   cat:'hogar', prio:'esperar', price:5.9,  done:true  },
+    { id:3, name:'Aguacates x4',      cat:'super', prio:'urgente', price:3.2,  done:false },
+    { id:4, name:'Camiseta blanca',   cat:'ropa',  prio:'largo',   price:18.0, done:false },
+    { id:5, name:'Focos LED x3',      cat:'hogar', prio:'esperar', price:7.5,  done:true  },
+    { id:6, name:'Sillón de lectura', cat:'hogar', prio:'largo',   price:149,  done:false },
+  ];
+  let nextId = 7;
+
+  /* ─── Canasta familiar ─── */
+  // Each entry: { id, name, defaultPrice }
+  // defaultPrice is editable inline and persists in this session
+  let canasta = [
+    { id:'c1',  name:'Cebolla',         defaultPrice: 1.2 },
+    { id:'c2',  name:'Tomate',          defaultPrice: 1.5 },
+    { id:'c3',  name:'Pasta',           defaultPrice: 1.1 },
+    { id:'c4',  name:'Arroz',           defaultPrice: 1.4 },
+    { id:'c5',  name:'Frijoles',        defaultPrice: 1.8 },
+    { id:'c6',  name:'Aceite',          defaultPrice: 2.9 },
+    { id:'c7',  name:'Huevos x12',      defaultPrice: 2.5 },
+    { id:'c8',  name:'Leche',           defaultPrice: 1.1 },
+    { id:'c9',  name:'Pan',             defaultPrice: 1.3 },
+    { id:'c10', name:'Pollo',           defaultPrice: 5.5 },
+    { id:'c11', name:'Jabón',           defaultPrice: 0.9 },
+    { id:'c12', name:'Papel higiénico', defaultPrice: 3.2 },
+    { id:'c13', name:'Sal',             defaultPrice: 0.6 },
+    { id:'c14', name:'Azúcar',          defaultPrice: 1.5 },
+    { id:'c15', name:'Café',            defaultPrice: 3.8 },
+  ];
+  let nextCanastaId = 16;
+  let canastaOpen = true;
+
+  /* ─── Filters ─── */
+  let catFilter  = 'todos';
+  let prioFilter = 'todos';
+
+  const catMeta = {
+    super: { label:'🛒 Súper', cls:'tag-super' },
+    hogar: { label:'🏠 Hogar', cls:'tag-hogar' },
+    ropa:  { label:'👕 Ropa',  cls:'tag-ropa'  },
+    otros: { label:'📦 Otros', cls:'tag-otros' },
+  };
+  const prioMeta = {
+    urgente: { label:'🔴 Urgente',       cls:'prio-urgente', ghCls:'gh-urgente' },
+    esperar: { label:'🟡 Puede esperar', cls:'prio-esperar', ghCls:'gh-esperar' },
+    largo:   { label:'🟣 A largo plazo', cls:'prio-largo',   ghCls:'gh-largo'   },
+  };
+
+  /* ══════ CANASTA ══════ */
+  function toggleCanasta() {
+    canastaOpen = !canastaOpen;
+    document.getElementById('canastaBody').classList.toggle('collapsed', !canastaOpen);
+    document.getElementById('canastaToggleIcon').classList.toggle('open', canastaOpen);
+  }
+
+  // Returns names of super items currently in the list (not done)
+  function superInList() {
+    return new Set(
+      items.filter(i => i.cat === 'super' && !i.done)
+           .map(i => i.name.toLowerCase())
+    );
+  }
+
+  function renderCanasta() {
+    const body  = document.getElementById('canastaBody');
+    const inList = superInList();
+    body.innerHTML = '';
+
+    canasta.forEach(p => {
+      const alreadyIn = inList.has(p.name.toLowerCase());
+      const chip = document.createElement('div');
+      chip.className = 'canasta-chip' + (alreadyIn ? ' in-list' : '');
+      chip.dataset.id = p.id;
+      chip.innerHTML = `
+        <span class="chip-name">${esc(p.name)}</span>
+        <span class="chip-price">€</span>
+        <input class="chip-price-input"
+               type="number" min="0"
+               value="${p.defaultPrice || ''}"
+               placeholder="0"
+               title="Precio predeterminado"
+               onchange="updateCanastaPrice('${p.id}', this.value)"
+               onclick="event.stopPropagation()">
+        <button class="chip-add" onclick="addFromCanasta('${p.id}')" title="Agregar a la lista">+</button>
+      `;
+      body.appendChild(chip);
+    });
+  }
+
+  function updateCanastaPrice(id, val) {
+    const p = canasta.find(c => c.id === id);
+    if (p) p.defaultPrice = parseFloat(val) || 0;
+  }
+
+  function addFromCanasta(id) {
+    const p = canasta.find(c => c.id === id);
+    if (!p) return;
+    // avoid duplicates (same name, not done)
+    const already = items.find(i =>
+      i.cat === 'super' && !i.done &&
+      i.name.toLowerCase() === p.name.toLowerCase()
+    );
+    if (already) return;
+    items.push({
+      id: nextId++,
+      name: p.name,
+      cat: 'super',
+      prio: 'urgente',
+      price: p.defaultPrice || 0,
+      done: false
+    });
+    render();
+  }
+
+  function addToCanasta() {
+    const name  = document.getElementById('canastaNewName').value.trim();
+    const price = parseFloat(document.getElementById('canastaNewPrice').value) || 0;
+    if (!name) { document.getElementById('canastaNewName').focus(); return; }
+    canasta.push({ id: 'c' + nextCanastaId++, name, defaultPrice: price });
+    document.getElementById('canastaNewName').value  = '';
+    document.getElementById('canastaNewPrice').value = '';
+    renderCanasta();
+  }
+
+  /* ══════ MAIN LIST ══════ */
+  function getVisible() {
+    return items.filter(i => {
+      const catOk  = catFilter === 'todos' || i.cat === catFilter;
+      const prioOk = prioFilter === 'todos'      ? true
+                   : prioFilter === 'pendientes' ? !i.done
+                   : i.prio === prioFilter;
+      return catOk && prioOk;
+    });
+  }
+
+  function render() {
+    const listEl  = document.getElementById('list');
+    const emptyEl = document.getElementById('empty');
+    const visible = getVisible();
+
+    // Show/hide canasta panel
+    const panel = document.getElementById('canastaPanel');
+    if (catFilter === 'super') {
+      panel.classList.add('visible');
+      renderCanasta();
+    } else {
+      panel.classList.remove('visible');
+    }
+
+    listEl.innerHTML = '';
+
+    if (!visible.length) {
+      emptyEl.style.display = 'block';
+    } else {
+      emptyEl.style.display = 'none';
+      const groupIt = prioFilter === 'todos' || prioFilter === 'pendientes';
+
+      if (groupIt) {
+        const groups = { urgente:[], esperar:[], largo:[] };
+        visible.forEach(i => { if (groups[i.prio]) groups[i.prio].push(i); });
+        ['urgente','esperar','largo'].forEach(p => {
+          if (!groups[p].length) return;
+          const pm = prioMeta[p];
+          const gh = document.createElement('div');
+          gh.className = `group-header ${pm.ghCls}`;
+          gh.innerHTML = `${pm.label}<div class="group-line"></div>`;
+          listEl.appendChild(gh);
+          groups[p].forEach(item => listEl.appendChild(buildItem(item)));
+        });
+      } else {
+        visible.forEach(item => listEl.appendChild(buildItem(item)));
+      }
+    }
+    updateStats();
+  }
+
+  function buildItem(item) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const cm = catMeta[item.cat] || catMeta.otros;
+    const pm = prioMeta[item.prio];
+    el.innerHTML = `
+      <div class="item-check ${item.done ? 'checked' : ''}" onclick="toggle(${item.id})"></div>
+      <span class="item-name ${item.done ? 'done' : ''}">${esc(item.name)}</span>
+      <span class="item-tag ${cm.cls}">${cm.label}</span>
+      ${pm ? `<span class="item-priority ${pm.cls}">${pm.label}</span>` : ''}
+      <span class="item-price">${item.price ? item.price.toLocaleString('es-ES', {style:'currency', currency:'EUR'}) : '—'}</span>
+      <button class="item-del" onclick="del(${item.id})" title="Eliminar">✕</button>
+    `;
+    return el;
+  }
+
+  function updateStats() {
+    const total  = items.length;
+    const done   = items.filter(i => i.done).length;
+    const urgent = items.filter(i => i.prio === 'urgente' && !i.done).length;
+    const budget = items.reduce((s, i) => s + (i.price || 0), 0);
+    const pend   = total - done;
+    document.getElementById('sumTotal').textContent   = total;
+    document.getElementById('sumDone').textContent    = done;
+    document.getElementById('sumUrgent').textContent  = urgent;
+    document.getElementById('sumBudget').textContent  = budget.toLocaleString('es-ES', {style:'currency', currency:'EUR'});
+    document.getElementById('countBadge').textContent = pend + ' pendiente' + (pend !== 1 ? 's' : '');
+    document.getElementById('footerText').textContent = total
+      ? `${done} de ${total} completados` : 'Sin items';
+  }
+
+  function toggle(id) {
+    const it = items.find(i => i.id === id);
+    if (it) it.done = !it.done;
+    render();
+  }
+  function del(id) {
+    items = items.filter(i => i.id !== id);
+    render();
+  }
+  function addItem() {
+    const name  = document.getElementById('newItem').value.trim();
+    const cat   = document.getElementById('newCat').value;
+    const prio  = document.getElementById('newPrio').value;
+    const price = parseFloat(document.getElementById('newPrice').value) || 0;
+    if (!name) { document.getElementById('newItem').focus(); return; }
+    items.push({ id: nextId++, name, cat, prio, price, done: false });
+    document.getElementById('newItem').value  = '';
+    document.getElementById('newPrice').value = '';
+    render();
+  }
+  function setCat(f, btn) {
+    catFilter = f;
+    document.querySelectorAll('#catFilterRow .filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    // sync add-bar category select
+    const sel = document.getElementById('newCat');
+    if (f !== 'todos') sel.value = f;
+    render();
+  }
+  function setPrio(f, btn) {
+    prioFilter = f;
+    document.querySelectorAll('#prioFilterRow .filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  }
+  function clearDone() { items = items.filter(i => !i.done); render(); }
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  document.getElementById('newItem').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addItem();
+  });
+  document.getElementById('canastaNewName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addToCanasta();
+  });
+
+  render();
+</script>
+
+</body>
+</html>
